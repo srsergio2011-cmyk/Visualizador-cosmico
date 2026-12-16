@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Visualizador Cósmico v2.4 - 43 Niveles</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #020308;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* HUD Superior */
+        .hud-top {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 16px 20px;
+            pointer-events: none;
+            background: linear-gradient(to bottom, rgba(2,3,8,0.92) 0%, rgba(2,3,8,0) 100%);
+        }
+
+        .badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .level-badge {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            color: #7dd3fc;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 20px;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        .epistemic-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 20px;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #cbd5e1;
+        }
+
+        .epistemic-badge.no-scale {
+            background: rgba(244, 63, 94, 0.18);
+            border-color: rgba(244, 63, 94, 0.55);
+            color: #fda4af;
+        }
+
+        .level-title {
+            font-size: clamp(22px, 4vw, 34px);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            text-shadow: 0 2px 15px rgba(0, 0, 0, 0.9);
+            margin-bottom: 4px;
+        }
+
+        .scale-metrics {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            font-family: "Courier New", Courier, monospace;
+        }
+
+        .level-scale {
+            font-size: clamp(13px, 2.5vw, 16px);
+            color: #38bdf8;
+            font-weight: 700;
+        }
+
+        .log-meter {
+            font-size: 13px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 2px 8px;
+            border-radius: 6px;
+            color: #e2e8f0;
+            transition: border-color 0.2s, color 0.2s;
+        }
+
+        .log-meter.disabled {
+            border-color: rgba(148, 163, 184, 0.3);
+            color: #94a3b8;
+        }
+
+        .top-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
+            flex-shrink: 0;
+        }
+
+        .auto-group {
+            display: flex;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+            overflow: hidden;
+            backdrop-filter: blur(8px);
+        }
+
+        .btn-menu {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            transition: all 0.2s;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .auto-group .btn-menu {
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            backdrop-filter: none;
+        }
+
+        .btn-menu:hover, .btn-menu:focus-visible {
+            background: rgba(56, 189, 248, 0.25);
+            border-color: #38bdf8;
+            outline: 2px solid #38bdf8;
+            outline-offset: 2px;
+        }
+
+        .auto-group .btn-menu:focus-visible {
+            outline-offset: -2px;
+        }
+
+        .btn-menu.active-auto {
+            background: rgba(56, 189, 248, 0.28);
+            border-color: #38bdf8;
+            color: #7dd3fc;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.45);
+        }
+
+        .btn-speed {
+            background: rgba(30, 41, 59, 0.75);
+            border: none;
+            border-left: 1px solid rgba(255, 255, 255, 0.2);
+            color: #7dd3fc;
+            padding: 10px 10px;
+            font-family: monospace;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .btn-speed:hover, .btn-speed:focus-visible {
+            background: rgba(56, 189, 248, 0.3);
+            color: #ffffff;
+            outline: 2px solid #38bdf8;
+            outline-offset: -2px;
+        }
+
+        /* Panel de descripción flotante */
+        .info-card {
+            position: relative;
+            z-index: 10;
+            margin: auto auto 16px 20px;
+            max-width: 480px;
+            background: rgba(8, 12, 24, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-left: 4px solid #38bdf8;
+            backdrop-filter: blur(12px);
+            padding: 14px 18px;
+            border-radius: 12px;
+            pointer-events: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+        }
+
+        .info-card p {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+
+        /* Controles Inferiores */
+        .hud-bottom {
+            position: relative;
+            z-index: 10;
+            padding: 12px 20px 22px;
+            background: linear-gradient(to top, rgba(2,3,8,0.96) 0%, rgba(2,3,8,0.75) 70%, rgba(2,3,8,0) 100%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .log-bar-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: monospace;
+            font-size: 11px;
+            color: #94a3b8;
+            transition: opacity 0.25s ease;
+        }
+
+        .log-bar-wrapper.disabled {
+            opacity: 0.22;
+        }
+
+        .log-bar-track {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .log-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #c084fc, #f43f5e);
+            transition: width 0.08s linear;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .nav-btn {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: white;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: transform 0.15s, background 0.2s;
+        }
+
+        .nav-btn:hover, .nav-btn:focus-visible {
+            background: #0284c7;
+            border-color: #38bdf8;
+            outline: 2px solid #38bdf8;
+            outline-offset: 2px;
+        }
+
+        .nav-btn:active {
+            transform: scale(0.92);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 5px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]:focus-visible {
+            outline: 2px solid #38bdf8;
+            outline-offset: 4px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+            cursor: pointer;
+        }
+
+        .controls-hint {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        /* Cajón lateral accesible */
+        .drawer {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 345px;
+            max-width: 90vw;
+            height: 100vh;
+            background: rgba(6, 10, 20, 0.97);
+            border-left: 1px solid rgba(255, 255, 255, 0.15);
+            z-index: 50;
+            transform: translateX(100%);
+            visibility: hidden;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s;
+            display: flex;
+            flex-direction: column;
+            backdrop-filter: blur(16px);
+        }
+
+        .drawer.open {
+            transform: translateX(0);
+            visibility: visible;
+        }
+
+        .drawer-header {
+            padding: 18px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .drawer-header h2 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .close-drawer {
+            background: none;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            color: #94a3b8;
+            font-size: 24px;
+            cursor: pointer;
+            line-height: 1;
+            padding: 2px 8px;
+        }
+
+        .close-drawer:hover, .close-drawer:focus-visible {
+            color: #ffffff;
+            border-color: #38bdf8;
+            outline: none;
+        }
+
+        .level-list {
+            overflow-y: auto;
+            flex: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        button.level-item {
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            transition: background 0.15s;
+            border: 1px solid transparent;
+            color: #e2e8f0;
+            font-family: inherit;
+        }
+
+        button.level-item:hover, button.level-item:focus-visible {
+            background: rgba(255, 255, 255, 0.08);
+            outline: none;
+            border-color: rgba(56, 189, 248, 0.4);
+        }
+
+        button.level-item.active {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.6);
+        }
+
+        .item-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        .item-num {
+            font-family: monospace;
+            font-size: 12px;
+            color: #38bdf8;
+            width: 22px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .item-name {
+            font-size: 13.5px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .item-exp {
+            font-family: monospace;
+            font-size: 11px;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+
+        .item-exp.no-scale-tag {
+            color: #fda4af;
+        }
+
+        @media (max-width: 600px) {
+            .hud-top {
+                flex-wrap: wrap;
+                padding: 12px 16px;
+            }
+            .top-actions {
+                margin-left: auto;
+            }
+            .btn-menu {
+                padding: 8px 11px;
+                font-size: 13px;
+            }
+            .btn-speed {
+                padding: 8px 8px;
+                font-size: 12px;
+            }
+            .info-card {
+                margin: auto 16px 12px 16px;
+                max-width: none;
+            }
+            .controls-hint {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container">
+        <canvas id="cosmicCanvas"></canvas>
+    </div>
+
+    <div class="hud-top">
+        <div>
+            <div class="badges-row">
+                <span class="level-badge" id="uiBadge">Nivel 1 de 43 • Límite Cuántico</span>
+                <span class="epistemic-badge" id="uiStatus">Escala Teórica Fundamental</span>
+            </div>
+            <h1 class="level-title" id="uiTitle">Longitud de Planck</h1>
+            <div class="scale-metrics">
+                <span class="level-scale" id="uiScale">1.616 × 10⁻³⁵ m</span>
+                <span class="log-meter" id="uiLogMeter">10⁻³⁴·⁸ m</span>
+            </div>
+        </div>
+        <div class="top-actions">
+            <div class="auto-group">
+                <button class="btn-menu" id="autoPlayBtn" aria-pressed="false" title="Avanzar automáticamente por los 43 niveles">▶ Modo Rápido</button>
+                <button class="btn-speed" id="speedBtn" title="Cambiar velocidad del Modo Rápido (1x, 2x, 3x)" aria-label="Velocidad de reproducción: 1x">1x</button>
+            </div>
+            <button class="btn-menu" id="openDrawerBtn" aria-expanded="false" aria-controls="levelDrawer">☰ 43 Niveles</button>
+        </div>
+    </div>
+
+    <div class="info-card">
+        <p id="uiDesc">Escala fundamental donde las fluctuaciones cuánticas de la gravedad rompen la geometría continua del espacio-tiempo.</p>
+    </div>
+
+    <div class="hud-bottom">
+        <div class="log-bar-wrapper" id="logBarWrapper" title="Progreso en escala física (10⁻³⁵ m a 10²⁹ m)">
+            <span>10⁻³⁵ m</span>
+            <div class="log-bar-track">
+                <div class="log-bar-fill" id="logBarFill"></div>
+            </div>
+            <span>10²⁹ m</span>
+        </div>
+        <div class="slider-row">
+            <button class="nav-btn" id="prevBtn" aria-label="Nivel Anterior">−</button>
+            <input type="range" id="scaleSlider" min="0" max="42" step="0.01" value="0" aria-label="Selector de nivel cósmico">
+            <button class="nav-btn" id="nextBtn" aria-label="Siguiente Nivel">+</button>
+        </div>
+        <div class="controls-hint">
+            <span>Rueda del ratón, flechas ◀ ▶, deslizador o Modo Rápido • Zoom visual continuo</span>
+            <span id="uiProgress">1 / 43</span>
+        </div>
+    </div>
+
+    <aside class="drawer" id="levelDrawer" aria-hidden="true" inert>
+        <div class="drawer-header">
+            <h2>Índice Cósmico (43 Capas)</h2>
+            <button class="close-drawer" id="closeDrawerBtn" aria-label="Cerrar menú">&times;</button>
+        </div>
+        <div class="level-list" id="levelListContainer"></div>
+    </aside>
+
+    <script>
+        const LEVELS = [
+            // 1. Límite fundamental del espacio-tiempo
+            { name: "Longitud de Planck", cat: "Límite Cuántico", status: "Escala Teórica Fundamental", hasPhysicalScale: true, exp: -34.8, scale: "1.616 × 10⁻³⁵ m", color: "#38bdf8", desc: "Escala fundamental donde las fluctuaciones cuánticas de la gravedad rompen la geometría continua del espacio-tiempo.", type: "planck" },
+
+            // 2-6. Partículas elementales puntuales e hipotéticas (Sin escala física definida)
+            { name: "Gravitón", cat: "Gravedad Cuántica", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Partícula puntual hipotética (Espín 2)", color: "#60a5fa", desc: "Bosón elemental hipotético sin masa ni radio físico medido que mediaría la interacción gravitatoria en teorías cuánticas.", type: "graviton" },
+            { name: "Axiones", cat: "Física Más Allá del Modelo", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Sin radio medido (Ref. Compton λ_C)", color: "#818cf8", desc: "Partículas escalares ultraligeras hipotéticas propuestas para resolver el problema CP fuerte y explicar la materia oscura fría.", type: "axions" },
+            { name: "Neutrinos Estériles", cat: "Partículas Fantasma", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Partícula puntual hipotética", color: "#a78bfa", desc: "Neutrinos dextrógiros hipotéticos sin radio espacial definido que solo interactuarían mediante la gravedad.", type: "sterile_neutrinos" },
+            { name: "Sleptones", cat: "Supersimetría (SUSY)", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Puntual (Límite LHC < 10⁻¹⁹ m)", color: "#fb7185", desc: "Supercompañeros bosónicos (espín 0) de los leptones predichos por extensiones supersimétricas del Modelo Estándar.", type: "sleptons" },
+            { name: "Preones", cat: "Sub-Cuántica", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Puntual hipotética (< 10⁻¹⁹ m)", color: "#f43f5e", desc: "Constituyentes puntuales especulativos propuestos en modelos preónicos como subestructura interna de quarks y leptones.", type: "preons" },
+
+            // 7-15. Escalas subatómicas, atómicas, moleculares y celulares
+            { name: "Electrones, Protones y Neutrones", cat: "Subatómica", status: "Física Medida", hasPhysicalScale: true, exp: -15.1, scale: "Protón: 0.84 × 10⁻¹⁵ m", color: "#d946ef", desc: "Los nucleones (protones y neutrones) conforman el núcleo atómico denso rodeado por orbitales de electrones.", type: "nucleons" },
+            { name: "Quarks y Átomos", cat: "Cuántica y Atómica", status: "Física Medida", hasPhysicalScale: true, exp: -10.0, scale: "Átomo: ~10⁻¹⁰ m (Quarks puntuales)", color: "#ec4899", desc: "Los quarks confinados por gluones forman los hadrones del núcleo, que junto a los electrones definen el radio atómico.", type: "quarks" },
+            { name: "Molécula", cat: "Química", status: "Física Medida", hasPhysicalScale: true, exp: -9.0, scale: "~10⁻⁹ m (1 nanómetro)", color: "#a855f7", desc: "Átomos unidos mediante enlaces covalentes o iónicos formando estructuras estables como el agua (H₂O) o proteínas.", type: "molecule" },
+            { name: "ADN", cat: "Molecular Biológica", status: "Física Medida", hasPhysicalScale: true, exp: -8.6, scale: "2.5 × 10⁻⁹ m (Ancho de hélice)", color: "#38bdf8", desc: "Ácido desoxirribonucleico: polímero en doble hélice que codifica las instrucciones genéticas de los seres vivos.", type: "dna" },
+            { name: "Cromosomas", cat: "Genética", status: "Física Medida", hasPhysicalScale: true, exp: -5.3, scale: "~5 × 10⁻⁶ m (5 µm)", color: "#6366f1", desc: "Estructuras altamente condensadas de cromatina (ADN empaquetado con histonas) visibles durante la mitosis.", type: "chromosome" },
+            { name: "Núcleo Celular", cat: "Orgánulo", status: "Física Medida", hasPhysicalScale: true, exp: -5.1, scale: "~6 – 10 × 10⁻⁶ m", color: "#0ea5e9", desc: "Centro de control de la célula eucariota delimitado por una envoltura nuclear con poros de transporte selectivo.", type: "cell_nucleus" },
+            { name: "Célula", cat: "Biológica Básica", status: "Física Medida", hasPhysicalScale: true, exp: -4.5, scale: "10 – 100 × 10⁻⁶ m", color: "#06b6d4", desc: "Unidad anatómica, funcional y reproductiva mínima de todo ser vivo, dotada de metabolismo propio.", type: "cell" },
+            { name: "Tejidos", cat: "Histología", status: "Física Medida", hasPhysicalScale: true, exp: -2.5, scale: "~10⁻³ – 10⁻² m (Milímetros)", color: "#14b8a6", desc: "Conjuntos organizados de células diferenciadas y matriz extracelular que cooperan en una función fisiológica.", type: "tissue" },
+            { name: "Organismo", cat: "Biología", status: "Física Medida", hasPhysicalScale: true, exp: -0.3, scale: "10⁻² – 10¹ m", color: "#10b981", desc: "Sistema biológico vivo individual cuyos órganos y tejidos mantienen la homeostasis integral.", type: "organism" },
+
+            // 16-24. Escala humana, arquitectónica, urbana y estelar compacta
+            { name: "Persona", cat: "Escala Humana", status: "Física Medida", hasPhysicalScale: true, exp: 0.24, scale: "~1.75 metros", color: "#22c55e", desc: "El ser humano: nuestro marco de referencia directo entre el régimen cuántico y las escalas astronómicas.", type: "person" },
+            { name: "Genoma", cat: "Informacional / Lineal", status: "Longitud Lineal Desplegada", hasPhysicalScale: true, exp: 0.30, scale: "~2.0 m lineales (3.2 × 10⁹ pb)", color: "#3b82f6", desc: "Totalidad del ADN de una célula humana; si se desenrollara por completo en línea recta alcanzaría unos 2 metros.", type: "genome" },
+            { name: "Oficina", cat: "Arquitectura Interior", status: "Física Medida", hasPhysicalScale: true, exp: 1.2, scale: "~15 metros", color: "#84cc16", desc: "Espacio habitable de trabajo humano con mobiliario, iluminación y herramientas cotidianas.", type: "office" },
+            { name: "Edificio", cat: "Arquitectura", status: "Física Medida", hasPhysicalScale: true, exp: 2.3, scale: "50 – 828 metros", color: "#eab308", desc: "Construcción arquitectónica de múltiples niveles diseñada para albergar actividad residencial o corporativa.", type: "building" },
+            { name: "Pueblo", cat: "Asentamiento", status: "Física Medida", hasPhysicalScale: true, exp: 3.3, scale: "1 – 3 × 10³ m (Kilómetros)", color: "#f59e0b", desc: "Núcleo poblacional compacto integrado en un entorno rural y agrícola regional.", type: "town" },
+            { name: "Estrellas de Neutrones", cat: "Objeto Compacto", status: "Física Medida", hasPhysicalScale: true, exp: 4.3, scale: "~2 × 10⁴ m (20 km diámetro)", color: "#60a5fa", desc: "Remanente estelar degenerado ultradenso tras una supernova; comprime más masa que el Sol en el diámetro de una ciudad.", type: "neutron_star" },
+            { name: "Ciudad", cat: "Metrópoli", status: "Física Medida", hasPhysicalScale: true, exp: 4.7, scale: "20 – 100 × 10³ m", color: "#f97316", desc: "Entramado urbano densamente poblado con redes de transporte, rascacielos y alta densidad energética.", type: "city" },
+            { name: "País", cat: "Geografía Política", status: "Física Medida", hasPhysicalScale: true, exp: 6.0, scale: "500 – 5,000 km (10⁶ m)", color: "#ef4444", desc: "Territorio soberano definido por fronteras geográficas, cuencas hidrográficas y sistemas montañosos.", type: "country" },
+            { name: "Continente", cat: "Geología", status: "Física Medida", hasPhysicalScale: true, exp: 7.0, scale: "~10⁷ m (10,000 km)", color: "#fb7185", desc: "Gran bloque de corteza continental emergida sobre placas tectónicas rodeado por cuencas oceánicas.", type: "continent" },
+
+            // 25-36. Escala planetaria, estelar, galáctica y red cósmica
+            { name: "Planeta", cat: "Astronomía Planetaria", status: "Física Medida", hasPhysicalScale: true, exp: 7.1, scale: "1.274 × 10⁷ m (Tierra)", color: "#38bdf8", desc: "Cuerpo celeste en equilibrio hidrostático con atmósfera, hidrosfera y magnetosfera orbitando una estrella.", type: "planet" },
+            { name: "Sol", cat: "Estrella", status: "Física Medida", hasPhysicalScale: true, exp: 9.14, scale: "1.39 × 10⁹ m", color: "#fbbf24", desc: "Estrella enana amarilla de tipo espectral G2V que fusiona hidrógeno en helio mediante cadenas protón-protón.", type: "sun" },
+            { name: "Agujero Negro", cat: "Singularidad Relativista", status: "Física Medida (Horizonte)", hasPhysicalScale: true, exp: 10.5, scale: "10⁴ m (Estelar) a 10¹⁴ m (Supermasivo)", color: "#c084fc", desc: "Región del espacio-tiempo delimitada por un horizonte de sucesos donde la velocidad de escape supera la de la luz.", type: "black_hole" },
+            { name: "Agujeros de Gusano", cat: "Topología Espacio-Temporal", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Solución teórica (Puente Einstein-Rosen)", color: "#2dd4bf", desc: "Atajos topológicos hipotéticos de la Relatividad General sin tamaño observado que requerirían materia exótica.", type: "wormhole" },
+            { name: "Sistema Solar", cat: "Sistema Estelar", status: "Física Medida", hasPhysicalScale: true, exp: 13.0, scale: "~9 × 10¹² m (Heliopausa ~120 UA)", color: "#f59e0b", desc: "Sistema gravitacional ligado al Sol que incluye los planetas, cinturón de asteroides, cinturón de Kuiper y Nube de Oort.", type: "solar_system" },
+            { name: "Nebulosa", cat: "Medio Interestelar", status: "Física Medida", hasPhysicalScale: true, exp: 17.5, scale: "10 – 100 años luz (~10¹⁷ m)", color: "#e879f9", desc: "Nube interestelar de hidrógeno molecular, helio y polvo cósmico donde el colapso gravitacional forma nuevas estrellas.", type: "nebula" },
+            { name: "Galaxia", cat: "Estructura Galáctica", status: "Física Medida", hasPhysicalScale: true, exp: 21.0, scale: "~10²¹ m (100,000 años luz)", color: "#fbbf24", desc: "Sistema gravitacional de cientos de miles de millones de estrellas, gas interestelar, materia oscura y un agujero negro central.", type: "galaxy" },
+            { name: "Cúmulo de Galaxias", cat: "Macro-estructura", status: "Física Medida", hasPhysicalScale: true, exp: 23.0, scale: "~10²³ m (10 millones años luz)", color: "#6366f1", desc: "Agrupación de cientos a miles de galaxias ligadas gravitacionalmente e inmersas en plasma intracumular a millones de kelvin.", type: "galaxy_cluster" },
+            { name: "Vacíos Cósmicos", cat: "Sub-densidad Cósmica", status: "Física Medida", hasPhysicalScale: true, exp: 24.5, scale: "30 – 300 millones años luz (~10²⁴ m)", color: "#64748b", desc: "Vastas regiones con densidad de materia muy inferior a la media rodeadas por los filamentos de la red cósmica.", type: "cosmic_voids" },
+            { name: "Supercúmulos", cat: "Red Cósmica", status: "Física Medida", hasPhysicalScale: true, exp: 24.7, scale: "~5 × 10²⁴ m (520 millones años luz)", color: "#a855f7", desc: "Cuencas de atracción gravitacional como Laniakea, que agrupan decenas de cúmulos de galaxias.", type: "supercluster" },
+            { name: "Filamentos", cat: "Red Cósmica", status: "Física Medida", hasPhysicalScale: true, exp: 25.0, scale: "~10²⁵ m (1,000 millones años luz)", color: "#c084fc", desc: "Estructuras filiformes de materia oscura y galaxias que forman los nodos y puentes de la telaraña cósmica.", type: "filaments" },
+            { name: "Murallas Cósmicas", cat: "Mega-estructura", status: "Física Medida", hasPhysicalScale: true, exp: 25.9, scale: "~10²⁶ m (10,000 millones años luz)", color: "#e879f9", desc: "Láminas colosales de galaxias como la Gran Muralla de Hércules-Corona Boreal, las mayores estructuras observables.", type: "cosmic_walls" },
+
+            // 37-38. Horizontes cosmológicos
+            { name: "Universo Observable", cat: "Horizonte Cosmológico", status: "Física Medida (Horizonte)", hasPhysicalScale: true, exp: 26.94, scale: "8.8 × 10²⁶ m (93,000 millones a.l.)", color: "#38bdf8", desc: "Esfera causal centrada en el observador desde la cual la radiación electromagnética ha podido llegar desde el Big Bang.", type: "observable_universe" },
+            { name: "Universo", cat: "Totalidad Cósmica Local", status: "Cosmología Estándar (ΛCDM)", hasPhysicalScale: true, exp: 29.3, scale: "> 250× Universo Observable (> 10²⁹ m)", color: "#0284c7", desc: "La totalidad del continuo espacio-temporal generado por nuestro episodio inflacionario, más allá del horizonte de partículas.", type: "universe" },
+
+            // 39-43. Campos cósmicos omnipresentes y dominios meta-cosmológicos (Sin escala física definida)
+            { name: "Materia Oscura", cat: "Componente Cósmico (~27%)", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Distribución en halos y red cósmica", color: "#4f46e5", desc: "Componente no bariónico invisible que permea las galaxias y filamentos sin tener un tamaño único definido.", type: "dark_matter" },
+            { name: "Energía Oscura", cat: "Dinámica Cósmica (~68%)", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Densidad de vacío omnipresente", color: "#9333ea", desc: "Propiedad intrínseca del espacio-tiempo con presión negativa que impulsa la expansión acelerada del universo.", type: "dark_energy" },
+            { name: "Falso Vacío", cat: "Teoría Cuántica de Campos", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Estado energético metaestable", color: "#f43f5e", desc: "Estado de vacío local que no corresponde al mínimo global de energía potencial y podría decaer por efecto túnel cuántico.", type: "false_vacuum" },
+            { name: "Multiverso", cat: "Cosmología Inflacionaria", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Hipótesis teórica (Nivel I–IV)", color: "#c084fc", desc: "Conjunto hipotético de universos burbuja desconectados causalmente sin una métrica espacial común en metros.", type: "multiverse" },
+            { name: "Outervérso", cat: "Meta-Realidad", status: "Sin escala física definida", hasPhysicalScale: false, exp: null, scale: "Concepto meta-ontológico", color: "#ffffff", desc: "Marco conceptual absoluto que engloba todos los multiversos, estructuras matemáticas y realidades concebibles.", type: "outerverse" }
+        ];
+
+        const MIN_EXP = -35.0;
+        const MAX_EXP = 29.5;
+        const SPEEDS = [1, 2, 3];
+
+        const canvas = document.getElementById('cosmicCanvas');
+        const ctx = canvas.getContext('2d');
+        const slider = document.getElementById('scaleSlider');
+        const uiBadge = document.getElementById('uiBadge');
+        const uiStatus = document.getElementById('uiStatus');
+        const uiTitle = document.getElementById('uiTitle');
+        const uiScale = document.getElementById('uiScale');
+        const uiLogMeter = document.getElementById('uiLogMeter');
+        const logBarWrapper = document.getElementById('logBarWrapper');
+        const logBarFill = document.getElementById('logBarFill');
+        const uiDesc = document.getElementById('uiDesc');
+        const uiProgress = document.getElementById('uiProgress');
+        const drawer = document.getElementById('levelDrawer');
+        const autoPlayBtn = document.getElementById('autoPlayBtn');
+        const speedBtn = document.getElementById('speedBtn');
+        const openDrawerBtn = document.getElementById('openDrawerBtn');
+        const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+        const listContainer = document.getElementById('levelListContainer');
+
+        let width = 0;
+        let height = 0;
+        let targetLevel = 0;
+        let currentLevel = 0;
+        let time = 0;
+        let animationFrameId = null;
+        let isTabVisible = true;
+        let isAutoPlaying = false;
+        let speedIdx = 0;
+
+        const bgStars = Array.from({ length: 170 }, () => ({
+            x: Math.random(),
+            y: Math.random(),
+            r: Math.random() * 1.5 + 0.3,
+            a: Math.random()
+        }));
+
+        function formatExponent(exp) {
+            const rounded = exp.toFixed(1);
+            const map = {
+                '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³',
+                '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '.': '·'
+            };
+            const sup = rounded.split('').map(c => map[c] || c).join('');
+            return `10${sup} m`;
+        }
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Control del Modo Rápido y Selector de Velocidad
+        function setAutoPlay(state) {
+            isAutoPlaying = state;
+            autoPlayBtn.setAttribute('aria-pressed', String(isAutoPlaying));
+            autoPlayBtn.classList.toggle('active-auto', isAutoPlaying);
+            autoPlayBtn.textContent = isAutoPlaying ? '⏸ Pausar' : '▶ Modo Rápido';
+        }
+
+        autoPlayBtn.addEventListener('click', () => {
+            if (!isAutoPlaying && targetLevel >= LEVELS.length - 1.05) {
+                targetLevel = 0;
+                currentLevel = 0;
+                slider.value = 0;
+                updateUI(0);
+            }
+            setAutoPlay(!isAutoPlaying);
+        });
+
+        speedBtn.addEventListener('click', () => {
+            speedIdx = (speedIdx + 1) % SPEEDS.length;
+            const currentSpeed = SPEEDS[speedIdx];
+            speedBtn.textContent = `${currentSpeed}x`;
+            speedBtn.setAttribute('aria-label', `Velocidad de reproducción: ${currentSpeed}x`);
+        });
+
+        // Menú lateral con semántica nativa <button>
+        LEVELS.forEach((lvl, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'level-item' + (idx === 0 ? ' active' : '');
+            if (idx === 0) btn.setAttribute('aria-current', 'true');
+
+            const scaleTag = lvl.hasPhysicalScale
+                ? `<span class="item-exp">${formatExponent(lvl.exp)}</span>`
+                : `<span class="item-exp no-scale-tag">Sin escala</span>`;
+
+            btn.innerHTML = `
+                <span class="item-left">
+                    <span class="item-num">${String(idx + 1).padStart(2, '0')}</span>
+                    <span class="item-name">${lvl.name}</span>
+                </span>
+                ${scaleTag}
+            `;
+            btn.addEventListener('click', () => {
+                setAutoPlay(false);
+                setLevel(idx);
+                toggleDrawer(false);
+            });
+            listContainer.appendChild(btn);
+        });
+
+        function toggleDrawer(open) {
+            if (open) setAutoPlay(false);
+            drawer.classList.toggle('open', open);
+            drawer.setAttribute('aria-hidden', String(!open));
+            if (open) {
+                drawer.removeAttribute('inert');
+            } else {
+                drawer.setAttribute('inert', '');
+            }
+            openDrawerBtn.setAttribute('aria-expanded', String(open));
+            if (open) {
+                const activeBtn = listContainer.querySelector('.level-item.active');
+                if (activeBtn) activeBtn.focus();
+            } else {
+                openDrawerBtn.focus();
+            }
+        }
+
+        function setLevel(idx) {
+            targetLevel = Math.max(0, Math.min(LEVELS.length - 1, idx));
+            slider.value = targetLevel;
+            updateUI(Math.round(targetLevel));
+        }
+
+        let lastActiveIdx = -1;
+        function updateUI(idx) {
+            if (idx === lastActiveIdx) return;
+            lastActiveIdx = idx;
+            const data = LEVELS[idx];
+            uiBadge.textContent = `Nivel ${idx + 1} de ${LEVELS.length} • ${data.cat}`;
+            uiBadge.style.borderColor = data.color;
+            uiBadge.style.color = data.color;
+
+            uiStatus.textContent = data.status;
+            uiStatus.classList.toggle('no-scale', !data.hasPhysicalScale);
+
+            uiTitle.textContent = data.name;
+            uiScale.textContent = data.scale;
+            uiScale.style.color = data.color;
+            uiDesc.textContent = data.desc;
+            uiProgress.textContent = `${idx + 1} / ${LEVELS.length}`;
+            document.querySelector('.info-card').style.borderLeftColor = data.color;
+
+            const items = listContainer.querySelectorAll('.level-item');
+            items.forEach((el, i) => {
+                const isActive = i === idx;
+                el.classList.toggle('active', isActive);
+                if (isActive) {
+                    el.setAttribute('aria-current', 'true');
+                    if (drawer.classList.contains('open')) {
+                        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    }
+                } else {
+                    el.removeAttribute('aria-current');
+                }
+            });
+        }
+
+        function updateContinuousLogMeter(levelFloat) {
+            const baseIdx = Math.floor(levelFloat);
+            const nextIdx = Math.min(LEVELS.length - 1, baseIdx + 1);
+            const frac = levelFloat - baseIdx;
+            const nearestIdx = Math.round(levelFloat);
+            const currentData = LEVELS[nearestIdx];
+
+            if (!currentData.hasPhysicalScale) {
+                uiLogMeter.textContent = "Sin escala";
+                uiLogMeter.classList.add('disabled');
+                logBarWrapper.classList.add('disabled');
+                logBarFill.style.width = "0%";
+                return;
+            }
+
+            uiLogMeter.classList.remove('disabled');
+            logBarWrapper.classList.remove('disabled');
+
+            const levelA = LEVELS[baseIdx];
+            const levelB = LEVELS[nextIdx];
+
+            let displayExp = currentData.exp;
+            if (levelA && levelB && levelA.hasPhysicalScale && levelB.hasPhysicalScale) {
+                displayExp = levelA.exp + (levelB.exp - levelA.exp) * frac;
+            }
+
+            uiLogMeter.textContent = formatExponent(displayExp);
+            const pct = Math.max(0, Math.min(100, ((displayExp - MIN_EXP) / (MAX_EXP - MIN_EXP)) * 100));
+            logBarFill.style.width = `${pct}%`;
+        }
+
+        // Eventos de control manual
+        slider.addEventListener('input', (e) => {
+            setAutoPlay(false);
+            targetLevel = parseFloat(e.target.value);
+            updateUI(Math.round(targetLevel));
+        });
+
+        document.getElementById('prevBtn').addEventListener('click', () => {
+            setAutoPlay(false);
+            setLevel(Math.round(targetLevel) - 1);
+        });
+
+        document.getElementById('nextBtn').addEventListener('click', () => {
+            setAutoPlay(false);
+            setLevel(Math.round(targetLevel) + 1);
+        });
+
+        openDrawerBtn.addEventListener('click', () => toggleDrawer(true));
+        closeDrawerBtn.addEventListener('click', () => toggleDrawer(false));
+
+        window.addEventListener('wheel', (e) => {
+            if (drawer.classList.contains('open')) return;
+            if (isAutoPlaying) setAutoPlay(false);
+            targetLevel += e.deltaY * 0.0025;
+            targetLevel = Math.max(0, Math.min(LEVELS.length - 1, targetLevel));
+            slider.value = targetLevel;
+            updateUI(Math.round(targetLevel));
+        }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && drawer.classList.contains('open')) {
+                toggleDrawer(false);
+                return;
+            }
+            if (drawer.classList.contains('open')) return;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                setAutoPlay(false);
+                setLevel(Math.round(targetLevel) + 1);
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                setAutoPlay(false);
+                setLevel(Math.round(targetLevel) - 1);
+            }
+        });
+
+        let touchStartY = 0;
+        let touchStartX = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            touchStartY = e.touches[0].clientY;
+            touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (drawer.classList.contains('open')) return;
+            if (isAutoPlaying) setAutoPlay(false);
+            const dy = touchStartY - e.touches[0].clientY;
+            const dx = touchStartX - e.touches[0].clientX;
+            const delta = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+            targetLevel += delta * 0.015;
+            targetLevel = Math.max(0, Math.min(LEVELS.length - 1, targetLevel));
+            slider.value = targetLevel;
+            updateUI(Math.round(targetLevel));
+            touchStartY = e.touches[0].clientY;
+            touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+
+        // Pausar bucle cuando la pestaña está oculta
+        document.addEventListener('visibilitychange', () => {
+            isTabVisible = !document.hidden;
+            if (isTabVisible && !animationFrameId) {
+                animate();
+            } else if (!isTabVisible && animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+        });
+
+        // Motor de renderizado procedural
+        function drawLevelVisual(type, scaleFactor, alpha, t) {
+            if (alpha <= 0.01) return;
+            ctx.save();
+            ctx.translate(width / 2, height / 2);
+            ctx.scale(scaleFactor, scaleFactor);
+            ctx.globalAlpha = alpha;
+
+            const rBase = Math.min(width, height) * 0.22;
+
+            switch (type) {
+                case "planck": {
+                    const rows = 14;
+                    const cols = 14;
+                    const spacing = 14;
+                    for (let r = -rows / 2; r <= rows / 2; r++) {
+                        ctx.beginPath();
+                        for (let c = -cols / 2; c <= cols / 2; c++) {
+                            const dist = Math.hypot(r, c);
+                            const wave = Math.sin(dist * 0.9 - t * 3.5) * 18 * Math.exp(-dist * 0.08);
+                            const isoX = (c - r) * spacing * 0.85;
+                            const isoY = (c + r) * spacing * 0.45 - wave;
+                            c === -cols / 2 ? ctx.moveTo(isoX, isoY) : ctx.lineTo(isoX, isoY);
+                        }
+                        const ratio = (r + rows / 2) / rows;
+                        ctx.strokeStyle = ratio > 0.35 && ratio < 0.65 ? "rgba(244, 114, 182, 0.75)" : "rgba(56, 189, 248, 0.55)";
+                        ctx.lineWidth = 1.8;
+                        ctx.stroke();
+                    }
+                    const core = ctx.createRadialGradient(0, 0, 2, 0, 0, 42);
+                    core.addColorStop(0, "#ffffff");
+                    core.addColorStop(0.4, "rgba(244, 114, 182, 0.8)");
+                    core.addColorStop(1, "rgba(56, 189, 248, 0)");
+                    ctx.fillStyle = core;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+                case "graviton": {
+                    for (let r = 20; r <= 130; r += 22) {
+                        ctx.beginPath();
+                        for (let a = 0; a <= Math.PI * 2; a += 0.1) {
+                            const quad = Math.cos(a * 2 - t * 4) * 10;
+                            const rad = r + quad;
+                            const px = Math.cos(a) * rad;
+                            const py = Math.sin(a) * rad;
+                            a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                        }
+                        ctx.closePath();
+                        ctx.strokeStyle = `rgba(96, 165, 250, ${0.85 - r / 170})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+                    ctx.fillStyle = "#60a5fa";
+                    ctx.shadowColor = "#60a5fa";
+                    ctx.shadowBlur = 18;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    break;
+                }
+                case "axions": {
+                    ctx.strokeStyle = "#818cf8";
+                    ctx.lineWidth = 2.5;
+                    for (let w = -2; w <= 2; w++) {
+                        ctx.beginPath();
+                        for (let x = -130; x <= 130; x += 6) {
+                            const y = w * 26 + Math.sin(x * 0.05 + t * 3 + w) * 16;
+                            x === -130 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+                    }
+                    for (let i = 0; i < 6; i++) {
+                        const px = Math.cos(t * 1.5 + i) * 80;
+                        const py = Math.sin(t * 2 + i * 1.3) * 60;
+                        ctx.beginPath();
+                        ctx.arc(px, py, 5, 0, Math.PI * 2);
+                        ctx.fillStyle = "#c7d2fe";
+                        ctx.fill();
+                    }
+                    break;
+                }
+                case "sterile_neutrinos": {
+                    for (let i = 0; i < 9; i++) {
+                        const y = (i - 4) * 24;
+                        const progress = ((t * 180 + i * 47) % 300) - 150;
+                        ctx.strokeStyle = "rgba(167, 139, 250, 0.25)";
+                        ctx.setLineDash([5, 7]);
+                        ctx.beginPath();
+                        ctx.moveTo(-140, y);
+                        ctx.lineTo(140, y);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        ctx.beginPath();
+                        ctx.arc(progress, y, 4.5, 0, Math.PI * 2);
+                        ctx.fillStyle = "#c4b5fd";
+                        ctx.fill();
+                    }
+                    break;
+                }
+                case "sleptons": {
+                    ctx.strokeStyle = "rgba(251, 113, 133, 0.4)";
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -110);
+                    ctx.lineTo(0, 110);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.beginPath();
+                    ctx.arc(-60, 0, 22, 0, Math.PI * 2);
+                    ctx.fillStyle = "#38bdf8";
+                    ctx.fill();
+                    ctx.strokeStyle = "#ffffff";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-60, 35);
+                    ctx.lineTo(-60, -35);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(60, 0, 26 + Math.sin(t * 4) * 3, 0, Math.PI * 2);
+                    ctx.fillStyle = "#fb7185";
+                    ctx.shadowColor = "#fb7185";
+                    ctx.shadowBlur = 18;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    break;
+                }
+                case "preons": {
+                    for (let i = 0; i < 6; i++) {
+                        const ang = t * 2 + (i * Math.PI) / 3;
+                        const dist = rBase * 0.55;
+                        const x = Math.cos(ang) * dist;
+                        const y = Math.sin(ang) * dist;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 8, 0, Math.PI * 2);
+                        ctx.fillStyle = "#f43f5e";
+                        ctx.shadowColor = "#f43f5e";
+                        ctx.shadowBlur = 20;
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(x, y, 18 + Math.sin(t * 5 + i) * 6, 0, Math.PI * 2);
+                        ctx.strokeStyle = "rgba(244, 63, 94, 0.4)";
+                        ctx.stroke();
+                    }
+                    ctx.shadowBlur = 0;
+                    break;
+                }
+                case "quarks": {
+                    const qColors = ["#ef4444", "#22c55e", "#3b82f6"];
+                    const pts = [];
+                    for (let i = 0; i < 3; i++) {
+                        const a = t * 1.5 + (i * Math.PI * 2) / 3;
+                        pts.push({ x: Math.cos(a) * rBase * 0.5, y: Math.sin(a) * rBase * 0.5 });
+                    }
+                    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    ctx.lineTo(pts[1].x, pts[1].y);
+                    ctx.lineTo(pts[2].x, pts[2].y);
+                    ctx.closePath();
+                    ctx.stroke();
+
+                    pts.forEach((p, i) => {
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 22, 0, Math.PI * 2);
+                        ctx.fillStyle = qColors[i];
+                        ctx.fill();
+                    });
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.15, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(236, 72, 153, 0.35)";
+                    ctx.setLineDash([6, 6]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    break;
+                }
+                case "nucleons": {
+                    for (let i = 0; i < 12; i++) {
+                        const a = i * 1.1 + t * 0.4;
+                        const d = (i % 3) * 14;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 14, 0, Math.PI * 2);
+                        ctx.fillStyle = i % 2 === 0 ? "#ef4444" : "#94a3b8";
+                        ctx.fill();
+                    }
+                    for (let o = 0; o < 3; o++) {
+                        ctx.save();
+                        ctx.rotate((o * Math.PI) / 3 + t * 0.3);
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, rBase * 1.2, rBase * 0.42, 0, 0, Math.PI * 2);
+                        ctx.strokeStyle = "rgba(217, 70, 239, 0.4)";
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+
+                        const ea = t * 3 + o * 2;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(ea) * rBase * 1.2, Math.sin(ea) * rBase * 0.42, 7, 0, Math.PI * 2);
+                        ctx.fillStyle = "#38bdf8";
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                    break;
+                }
+                case "molecule": {
+                    const nodes = [
+                        { x: 0, y: -20, r: 34, c: "#ef4444" },
+                        { x: -75, y: 45, r: 20, c: "#f8fafc" },
+                        { x: 75, y: 45, r: 20, c: "#f8fafc" }
+                    ];
+                    ctx.rotate(Math.sin(t) * 0.15);
+                    ctx.strokeStyle = "#a855f7";
+                    ctx.lineWidth = 8;
+                    ctx.beginPath();
+                    ctx.moveTo(nodes[1].x, nodes[1].y);
+                    ctx.lineTo(nodes[0].x, nodes[0].y);
+                    ctx.lineTo(nodes[2].x, nodes[2].y);
+                    ctx.stroke();
+                    nodes.forEach(n => {
+                        ctx.beginPath();
+                        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+                        ctx.fillStyle = n.c;
+                        ctx.fill();
+                    });
+                    break;
+                }
+                case "dna": {
+                    ctx.save();
+                    ctx.rotate(-0.35);
+                    const steps = 20;
+                    const h = rBase * 2.3;
+                    for (let i = -steps / 2; i <= steps / 2; i++) {
+                        const y = (i / (steps / 2)) * (h / 2);
+                        const phase = i * 0.42 + t * 2.2;
+                        const x1 = Math.sin(phase) * 65;
+                        const x2 = Math.sin(phase + Math.PI) * 65;
+
+                        ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+                        ctx.lineWidth = 2.5;
+                        ctx.beginPath();
+                        ctx.moveTo(x1, y);
+                        ctx.lineTo(x2, y);
+                        ctx.stroke();
+
+                        ctx.shadowColor = "#38bdf8";
+                        ctx.shadowBlur = 12;
+                        ctx.fillStyle = "#e0f2fe";
+                        ctx.beginPath();
+                        ctx.arc(x1, y, 6.5, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = "#38bdf8";
+                        ctx.beginPath();
+                        ctx.arc(x2, y, 6.5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    }
+                    ctx.restore();
+                    break;
+                }
+                case "chromosome": {
+                    ctx.rotate(Math.sin(t * 0.5) * 0.1);
+                    ctx.lineCap = "round";
+                    ctx.lineWidth = 28;
+                    ctx.strokeStyle = "#6366f1";
+                    ctx.beginPath();
+                    ctx.moveTo(-45, -85);
+                    ctx.quadraticCurveTo(0, 0, -45, 85);
+                    ctx.moveTo(45, -85);
+                    ctx.quadraticCurveTo(0, 0, 45, 85);
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#a5b4fc";
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+                case "genome": {
+                    for (let i = 0; i < 24; i++) {
+                        const a1 = (i / 24) * Math.PI * 2 + t * 0.2;
+                        const a2 = ((i + 0.7) / 24) * Math.PI * 2 + t * 0.2;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, rBase * 0.95, a1, a2);
+                        ctx.strokeStyle = i % 2 === 0 ? "#3b82f6" : "#38bdf8";
+                        ctx.lineWidth = 14;
+                        ctx.stroke();
+                    }
+                    ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+                    ctx.lineWidth = 1.5;
+                    for (let j = 0; j < 10; j++) {
+                        const a = j * 0.6 + t * 0.2;
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(a) * rBase * 0.85, Math.sin(a) * rBase * 0.85);
+                        ctx.quadraticCurveTo(0, 0, Math.cos(a + 2.2) * rBase * 0.85, Math.sin(a + 2.2) * rBase * 0.85);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+                case "cell_nucleus": {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 0.9, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
+                    ctx.fill();
+                    ctx.lineWidth = 6;
+                    ctx.setLineDash([14, 6]);
+                    ctx.strokeStyle = "#0ea5e9";
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.beginPath();
+                    ctx.arc(15, -10, rBase * 0.32, 0, Math.PI * 2);
+                    ctx.fillStyle = "#0284c7";
+                    ctx.fill();
+                    break;
+                }
+                case "cell": {
+                    ctx.beginPath();
+                    for (let i = 0; i <= 40; i++) {
+                        const a = (i / 40) * Math.PI * 2;
+                        const wobble = Math.sin(a * 5 + t * 2) * 8;
+                        const r = rBase * 1.1 + wobble;
+                        const x = Math.cos(a) * r;
+                        const y = Math.sin(a) * r * 0.82;
+                        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = "rgba(6, 182, 212, 0.18)";
+                    ctx.fill();
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = "#06b6d4";
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(-15, 0, rBase * 0.35, 0, Math.PI * 2);
+                    ctx.fillStyle = "#0891b2";
+                    ctx.fill();
+
+                    ctx.fillStyle = "#f97316";
+                    ctx.beginPath();
+                    ctx.ellipse(45, -25, 18, 9, 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(35, 35, 18, 9, -0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+                case "tissue": {
+                    const size = 34;
+                    for (let row = -2; row <= 2; row++) {
+                        for (let col = -2; col <= 2; col++) {
+                            const cx = col * size * 1.6 + (row % 2) * size * 0.8;
+                            const cy = row * size * 1.4;
+                            ctx.beginPath();
+                            for (let s = 0; s < 6; s++) {
+                                const a = (s * Math.PI) / 3;
+                                const px = cx + Math.cos(a) * size * 0.85;
+                                const py = cy + Math.sin(a) * size * 0.85;
+                                s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                            }
+                            ctx.closePath();
+                            ctx.fillStyle = "rgba(20, 184, 166, 0.2)";
+                            ctx.fill();
+                            ctx.strokeStyle = "#14b8a6";
+                            ctx.lineWidth = 2;
+                            ctx.stroke();
+
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+                            ctx.fillStyle = "#2dd4bf";
+                            ctx.fill();
+                        }
+                    }
+                    break;
+                }
+                case "organism": {
+                    const pulse = 1 + Math.sin(t * 4) * 0.06;
+                    ctx.scale(pulse, pulse);
+                    ctx.strokeStyle = "#10b981";
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 55, 95, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(16, 185, 129, 0.2)";
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, -70);
+                    ctx.lineTo(0, 70);
+                    ctx.moveTo(0, -30);
+                    ctx.lineTo(-35, -55);
+                    ctx.moveTo(0, -30);
+                    ctx.lineTo(35, -55);
+                    ctx.moveTo(0, 10);
+                    ctx.lineTo(-40, 35);
+                    ctx.moveTo(0, 10);
+                    ctx.lineTo(40, 35);
+                    ctx.stroke();
+                    break;
+                }
+                case "person": {
+                    ctx.fillStyle = "#22c55e";
+                    ctx.beginPath();
+                    ctx.arc(0, -75, 22, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.lineWidth = 18;
+                    ctx.lineCap = "round";
+                    ctx.strokeStyle = "#22c55e";
+                    ctx.beginPath();
+                    ctx.moveTo(0, -45);
+                    ctx.lineTo(0, 25);
+                    ctx.moveTo(-45, -20);
+                    ctx.lineTo(0, -38);
+                    ctx.lineTo(45, -20);
+                    ctx.moveTo(-25, 95);
+                    ctx.lineTo(0, 25);
+                    ctx.lineTo(25, 95);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 10, 110, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(34, 197, 94, 0.3)";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    break;
+                }
+                case "office": {
+                    ctx.strokeStyle = "#84cc16";
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(-110, -80, 220, 160);
+                    ctx.fillStyle = "rgba(132, 204, 22, 0.25)";
+                    ctx.fillRect(-70, 20, 140, 12);
+                    ctx.fillRect(-60, 32, 10, 48);
+                    ctx.fillRect(50, 32, 10, 48);
+                    ctx.fillStyle = "#bef264";
+                    ctx.fillRect(-30, -25, 60, 38);
+                    ctx.fillRect(-6, 13, 12, 7);
+                    break;
+                }
+                case "building": {
+                    ctx.fillStyle = "rgba(234, 179, 8, 0.2)";
+                    ctx.strokeStyle = "#eab308";
+                    ctx.lineWidth = 3;
+                    ctx.fillRect(-55, -110, 110, 210);
+                    ctx.strokeRect(-55, -110, 110, 210);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -110);
+                    ctx.lineTo(0, -145);
+                    ctx.stroke();
+                    ctx.fillStyle = "#fde047";
+                    for (let r = 0; r < 7; r++) {
+                        for (let c = 0; c < 4; c++) {
+                            ctx.fillRect(-40 + c * 22, -95 + r * 26, 14, 16);
+                        }
+                    }
+                    break;
+                }
+                case "town": {
+                    ctx.strokeStyle = "#f59e0b";
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-130, 40);
+                    ctx.lineTo(-60, -50);
+                    ctx.lineTo(10, 40);
+                    ctx.lineTo(75, -35);
+                    ctx.lineTo(130, 40);
+                    ctx.stroke();
+
+                    const houses = [-70, -15, 45];
+                    houses.forEach(hx => {
+                        ctx.fillStyle = "rgba(245, 158, 11, 0.3)";
+                        ctx.fillRect(hx, 15, 36, 25);
+                        ctx.beginPath();
+                        ctx.moveTo(hx - 4, 15);
+                        ctx.lineTo(hx + 18, -2);
+                        ctx.lineTo(hx + 40, 15);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                    break;
+                }
+                case "city": {
+                    const towers = [
+                        { x: -120, w: 30, h: 90 },
+                        { x: -85, w: 35, h: 140 },
+                        { x: -45, w: 40, h: 185 },
+                        { x: 0, w: 35, h: 155 },
+                        { x: 40, w: 42, h: 120 },
+                        { x: 88, w: 32, h: 80 }
+                    ];
+                    towers.forEach(tw => {
+                        ctx.fillStyle = "rgba(249, 115, 22, 0.25)";
+                        ctx.strokeStyle = "#f97316";
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(tw.x, 80 - tw.h, tw.w, tw.h);
+                        ctx.strokeRect(tw.x, 80 - tw.h, tw.w, tw.h);
+                    });
+                    break;
+                }
+                case "country": {
+                    ctx.beginPath();
+                    ctx.moveTo(-90, -50);
+                    ctx.lineTo(-20, -85);
+                    ctx.lineTo(75, -60);
+                    ctx.lineTo(105, 15);
+                    ctx.lineTo(45, 85);
+                    ctx.lineTo(-55, 70);
+                    ctx.lineTo(-105, 10);
+                    ctx.closePath();
+                    ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
+                    ctx.fill();
+                    ctx.strokeStyle = "#ef4444";
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#fca5a5";
+                    ctx.beginPath();
+                    ctx.arc(10, -10, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+                case "continent": {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.15, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(56, 189, 248, 0.3)";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(-60, -80);
+                    ctx.bezierCurveTo(20, -100, 90, -40, 70, 20);
+                    ctx.bezierCurveTo(50, 90, -20, 105, -50, 50);
+                    ctx.bezierCurveTo(-95, 10, -100, -40, -60, -80);
+                    ctx.fillStyle = "rgba(251, 113, 133, 0.35)";
+                    ctx.fill();
+                    ctx.strokeStyle = "#fb7185";
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    break;
+                }
+                case "planet": {
+                    const grad = ctx.createRadialGradient(-30, -30, 15, 0, 0, rBase * 1.1);
+                    grad.addColorStop(0, "#38bdf8");
+                    grad.addColorStop(0.7, "#0284c7");
+                    grad.addColorStop(1, "#1e3a8a");
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.05, 0, Math.PI * 2);
+                    ctx.fillStyle = grad;
+                    ctx.shadowColor = "#38bdf8";
+                    ctx.shadowBlur = 30;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    ctx.fillStyle = "rgba(34, 197, 94, 0.65)";
+                    ctx.beginPath();
+                    ctx.ellipse(-25, -15, 38, 25, 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(30, 25, 30, 42, -0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+                case "sun": {
+                    const sunGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, rBase * 1.35);
+                    sunGrad.addColorStop(0, "#ffffff");
+                    sunGrad.addColorStop(0.35, "#fde047");
+                    sunGrad.addColorStop(0.7, "#f59e0b");
+                    sunGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.35, 0, Math.PI * 2);
+                    ctx.fillStyle = sunGrad;
+                    ctx.fill();
+                    break;
+                }
+                case "solar_system": {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+                    ctx.fillStyle = "#fbbf24";
+                    ctx.fill();
+
+                    const orbits = [36, 56, 78, 105, 135];
+                    const pColors = ["#94a3b8", "#fde047", "#38bdf8", "#ef4444", "#f97316"];
+                    orbits.forEach((rad, i) => {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+                        ctx.strokeStyle = "rgba(255,255,255,0.18)";
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+
+                        const pa = t * (1.4 - i * 0.2) + i;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(pa) * rad, Math.sin(pa) * rad, i === 4 ? 7 : 4.5, 0, Math.PI * 2);
+                        ctx.fillStyle = pColors[i];
+                        ctx.fill();
+                    });
+                    break;
+                }
+                case "nebula": {
+                    const clouds = [
+                        { x: -35, y: -20, r: 95, c: "rgba(232, 121, 249, 0.35)" },
+                        { x: 40, y: 20, r: 105, c: "rgba(56, 189, 248, 0.3)" },
+                        { x: 0, y: 0, r: 75, c: "rgba(244, 63, 94, 0.3)" }
+                    ];
+                    clouds.forEach(cl => {
+                        const g = ctx.createRadialGradient(cl.x, cl.y, 5, cl.x, cl.y, cl.r);
+                        g.addColorStop(0, cl.c);
+                        g.addColorStop(1, "rgba(0,0,0,0)");
+                        ctx.fillStyle = g;
+                        ctx.beginPath();
+                        ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                    ctx.fillStyle = "#fff";
+                    for (let s = 0; s < 15; s++) {
+                        ctx.fillRect(Math.sin(s * 3) * 70, Math.cos(s * 5) * 60, 2.5, 2.5);
+                    }
+                    break;
+                }
+                case "neutron_star": {
+                    ctx.save();
+                    ctx.rotate(t * 4);
+                    const beamGrad = ctx.createLinearGradient(0, -150, 0, 150);
+                    beamGrad.addColorStop(0, "rgba(96, 165, 250, 0)");
+                    beamGrad.addColorStop(0.5, "rgba(147, 197, 253, 0.85)");
+                    beamGrad.addColorStop(1, "rgba(96, 165, 250, 0)");
+                    ctx.fillStyle = beamGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(-4, 0);
+                    ctx.lineTo(-28, -150);
+                    ctx.lineTo(28, -150);
+                    ctx.lineTo(4, 0);
+                    ctx.lineTo(28, 150);
+                    ctx.lineTo(-28, 150);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                    ctx.fillStyle = "#dbeafe";
+                    ctx.shadowColor = "#60a5fa";
+                    ctx.shadowBlur = 25;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    break;
+                }
+                case "black_hole": {
+                    ctx.save();
+                    ctx.rotate(-0.25);
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, rBase * 1.45, rBase * 0.35, 0, 0, Math.PI * 2);
+                    ctx.strokeStyle = "#f97316";
+                    ctx.lineWidth = 14;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, rBase * 1.15, rBase * 0.25, 0, 0, Math.PI * 2);
+                    ctx.strokeStyle = "#fde047";
+                    ctx.lineWidth = 6;
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 0.55, 0, Math.PI * 2);
+                    ctx.fillStyle = "#000000";
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = "#fb923c";
+                    ctx.stroke();
+                    break;
+                }
+                case "wormhole": {
+                    ctx.strokeStyle = "#2dd4bf";
+                    ctx.lineWidth = 2;
+                    for (let i = -4; i <= 4; i++) {
+                        const y = i * 24;
+                        const pinch = 32 + Math.pow(Math.abs(i), 1.8) * 12;
+                        ctx.beginPath();
+                        ctx.ellipse(0, y, pinch, 9, 0, 0, Math.PI * 2);
+                        ctx.strokeStyle = i === 0 ? "#5eead4" : "rgba(45, 212, 191, 0.55)";
+                        ctx.stroke();
+                    }
+                    for (let s = -1; s <= 1; s += 2) {
+                        ctx.beginPath();
+                        ctx.moveTo(s * 125, -96);
+                        ctx.quadraticCurveTo(s * 20, 0, s * 125, 96);
+                        ctx.strokeStyle = "rgba(94, 234, 212, 0.75)";
+                        ctx.stroke();
+                    }
+                    break;
+                }
+                case "galaxy": {
+                    ctx.save();
+                    ctx.rotate(-0.2);
+                    ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+                    ctx.lineWidth = 1;
+                    for (let r = 45; r <= 155; r += 36) {
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, r * 1.2, r * 0.58, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    ctx.rotate(t * 0.22);
+                    const arms = 4;
+                    for (let a = 0; a < arms; a++) {
+                        const baseA = (a * Math.PI * 2) / arms;
+                        for (let i = 0; i < 55; i++) {
+                            const dist = i * 2.5;
+                            const angle = baseA + i * 0.13;
+                            const x = Math.cos(angle) * dist * 1.15;
+                            const y = Math.sin(angle) * dist * 0.55;
+                            ctx.fillStyle = i < 16 ? "rgba(253, 224, 71, 0.85)" : "rgba(147, 197, 253, 0.78)";
+                            ctx.beginPath();
+                            ctx.arc(x, y, i < 12 ? 3 : 1.8, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    const bGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 38);
+                    bGrad.addColorStop(0, "#ffffff");
+                    bGrad.addColorStop(0.5, "rgba(251, 191, 36, 0.85)");
+                    bGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
+                    ctx.fillStyle = bGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                    break;
+                }
+                case "galaxy_cluster": {
+                    const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, rBase * 1.3);
+                    halo.addColorStop(0, "rgba(99, 102, 241, 0.35)");
+                    halo.addColorStop(1, "rgba(0,0,0,0)");
+                    ctx.fillStyle = halo;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    for (let i = 0; i < 28; i++) {
+                        const ang = i * 2.39996;
+                        const rad = Math.sqrt(i / 28) * rBase * 1.1;
+                        ctx.save();
+                        ctx.translate(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                        ctx.rotate(i);
+                        ctx.fillStyle = i % 3 === 0 ? "#fde047" : "#a5b4fc";
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, 7, 3.5, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                    break;
+                }
+                case "dark_matter": {
+                    for (let r = 25; r <= 125; r += 25) {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, r + Math.sin(t * 2 + r) * 3, 0, Math.PI * 2);
+                        ctx.strokeStyle = `rgba(79, 70, 229, ${0.7 - r / 180})`;
+                        ctx.lineWidth = 3;
+                        ctx.setLineDash([8, 8]);
+                        ctx.stroke();
+                    }
+                    ctx.setLineDash([]);
+                    break;
+                }
+                case "dark_energy": {
+                    const exp = (t * 20) % 30;
+                    ctx.strokeStyle = "rgba(147, 51, 234, 0.55)";
+                    ctx.lineWidth = 2;
+                    for (let r = exp; r < 150; r += 30) {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, r, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    for (let a = 0; a < 8; a++) {
+                        const ang = (a * Math.PI) / 4;
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(ang) * 40, Math.sin(ang) * 40);
+                        ctx.lineTo(Math.cos(ang) * 115, Math.sin(ang) * 115);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+                case "supercluster": {
+                    ctx.strokeStyle = "rgba(168, 85, 247, 0.7)";
+                    ctx.lineWidth = 2;
+                    for (let i = 0; i < 16; i++) {
+                        const a = (i / 16) * Math.PI * 2;
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(a) * 130, Math.sin(a) * 130);
+                        ctx.quadraticCurveTo(Math.cos(a + 0.6) * 60, Math.sin(a + 0.6) * 60, 0, 0);
+                        ctx.stroke();
+                    }
+                    ctx.fillStyle = "#f3e8ff";
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+                case "filaments":
+                case "cosmic_walls": {
+                    const nodes = [
+                        { x: -90, y: -60 }, { x: 0, y: -85 }, { x: 95, y: -45 },
+                        { x: -65, y: 20 }, { x: 20, y: 10 }, { x: 85, y: 55 },
+                        { x: -85, y: 85 }, { x: 5, y: 90 }
+                    ];
+                    ctx.strokeStyle = type === "cosmic_walls" ? "#e879f9" : "#c084fc";
+                    ctx.lineWidth = type === "cosmic_walls" ? 5 : 2.5;
+                    const edges = [[0,1],[1,2],[0,3],[1,4],[2,5],[3,4],[4,5],[3,6],[4,7],[5,7],[6,7]];
+                    edges.forEach(([a, b]) => {
+                        ctx.beginPath();
+                        ctx.moveTo(nodes[a].x, nodes[a].y);
+                        ctx.lineTo(nodes[b].x, nodes[b].y);
+                        ctx.stroke();
+                    });
+                    nodes.forEach(n => {
+                        ctx.fillStyle = "#ffffff";
+                        ctx.beginPath();
+                        ctx.arc(n.x, n.y, type === "cosmic_walls" ? 7 : 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                    break;
+                }
+                case "cosmic_voids": {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.15, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(2, 6, 23, 0.9)";
+                    ctx.fill();
+                    ctx.strokeStyle = "#64748b";
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([4, 6]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    break;
+                }
+                case "observable_universe": {
+                    const obsGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, rBase * 1.15);
+                    obsGrad.addColorStop(0, "rgba(56, 189, 248, 0.55)");
+                    obsGrad.addColorStop(0.8, "rgba(14, 165, 233, 0.25)");
+                    obsGrad.addColorStop(1, "rgba(251, 146, 60, 0.85)");
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.15, 0, Math.PI * 2);
+                    ctx.fillStyle = obsGrad;
+                    ctx.fill();
+                    ctx.strokeStyle = "#fb923c";
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fill();
+                    break;
+                }
+                case "universe": {
+                    const uGrad = ctx.createRadialGradient(0, 0, 15, 0, 0, rBase * 1.45);
+                    uGrad.addColorStop(0, "rgba(2, 132, 199, 0.45)");
+                    uGrad.addColorStop(0.7, "rgba(30, 58, 138, 0.25)");
+                    uGrad.addColorStop(1, "rgba(2, 132, 199, 0)");
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rBase * 1.45, 0, Math.PI * 2);
+                    ctx.fillStyle = uGrad;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(251, 146, 60, 0.8)";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    break;
+                }
+                case "false_vacuum": {
+                    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-125, -105, 250, 210);
+
+                    const bubbleR = 35 + ((t * 28) % 65);
+                    const fvGrad = ctx.createRadialGradient(0, 0, 5, 0, 0, bubbleR);
+                    fvGrad.addColorStop(0, "rgba(244, 63, 94, 0.15)");
+                    fvGrad.addColorStop(0.8, "rgba(244, 63, 94, 0.55)");
+                    fvGrad.addColorStop(1, "#fda4af");
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, bubbleR, 0, Math.PI * 2);
+                    ctx.fillStyle = fvGrad;
+                    ctx.fill();
+                    ctx.strokeStyle = "#f43f5e";
+                    ctx.lineWidth = 3.5;
+                    ctx.stroke();
+                    break;
+                }
+                case "multiverse": {
+                    const bubbles = [
+                        { x: 0, y: 0, r: 46, c: "#c084fc" },
+                        { x: -78, y: -48, r: 38, c: "#a855f7" },
+                        { x: 82, y: -38, r: 42, c: "#e879f9" },
+                        { x: -64, y: 66, r: 35, c: "#818cf8" },
+                        { x: 70, y: 62, r: 40, c: "#f472b6" },
+                        { x: 0, y: -92, r: 28, c: "#c084fc" },
+                        { x: 0, y: 95, r: 30, c: "#a855f7" }
+                    ];
+                    bubbles.forEach((b, idx) => {
+                        const dy = Math.sin(t * 1.4 + idx) * 4;
+                        const g = ctx.createRadialGradient(b.x, b.y + dy, 3, b.x, b.y + dy, b.r);
+                        g.addColorStop(0, "#ffffff");
+                        g.addColorStop(0.3, b.c + "88");
+                        g.addColorStop(1, b.c + "11");
+                        ctx.beginPath();
+                        ctx.arc(b.x, b.y + dy, b.r, 0, Math.PI * 2);
+                        ctx.fillStyle = g;
+                        ctx.fill();
+
+                        ctx.strokeStyle = b.c;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(b.x, b.y + dy, b.r * 0.82, 0, Math.PI * 2);
+                        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    });
+                    break;
+                }
+                case "outerverse": {
+                    ctx.rotate(t * 0.2);
+                    for (let i = 0; i < 6; i++) {
+                        ctx.save();
+                        ctx.rotate((i * Math.PI) / 3);
+                        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(-75, -75, 150, 150);
+                        ctx.restore();
+                    }
+                    const oGrad = ctx.createRadialGradient(0, 0, 5, 0, 0, 120);
+                    oGrad.addColorStop(0, "#ffffff");
+                    oGrad.addColorStop(0.5, "rgba(186, 230, 253, 0.35)");
+                    oGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+                    ctx.fillStyle = oGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 120, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function animate() {
+            if (!isTabVisible) return;
+            time += 0.016;
+
+            // Avance automático en Modo Rápido multiplicado por la velocidad elegida (1x, 2x, 3x)
+            if (isAutoPlaying) {
+                targetLevel += 0.016 * SPEEDS[speedIdx];
+                if (targetLevel >= LEVELS.length - 1) {
+                    targetLevel = LEVELS.length - 1;
+                    setAutoPlay(false);
+                }
+                slider.value = targetLevel;
+                updateUI(Math.round(targetLevel));
+            }
+
+            currentLevel += (targetLevel - currentLevel) * 0.14;
+
+            updateContinuousLogMeter(currentLevel);
+
+            ctx.clearRect(0, 0, width, height);
+
+            bgStars.forEach(s => {
+                const twinkle = 0.3 + Math.abs(Math.sin(time + s.a * 10)) * 0.7;
+                ctx.fillStyle = `rgba(255, 255, 255, ${twinkle * 0.5})`;
+                ctx.fillRect(s.x * width, s.y * height, s.r, s.r);
+            });
+
+            const baseIdx = Math.floor(currentLevel);
+            const frac = currentLevel - baseIdx;
+
+            const zoomRatio = 5.2;
+
+            if (LEVELS[baseIdx]) {
+                const scaleA = Math.pow(zoomRatio, frac);
+                const alphaA = Math.pow(1 - frac, 1.15);
+                drawLevelVisual(LEVELS[baseIdx].type, scaleA, alphaA, time);
+            }
+
+            if (LEVELS[baseIdx + 1]) {
+                const scaleB = Math.pow(zoomRatio, frac - 1);
+                const alphaB = Math.pow(frac, 1.15);
+                drawLevelVisual(LEVELS[baseIdx + 1].type, scaleB, alphaB, time);
+            }
+
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        window.onload = function () {
+            updateUI(0);
+            animate();
+        };
+    </script>
+</body>
+</html>
